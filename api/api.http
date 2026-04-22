@@ -1,0 +1,51 @@
+@baseUrl = http://localhost:8080
+@apiKeyHeader = API_KEY
+@tokenHigh = vip-token
+@tokenLow = basic-token
+@ipA = 198.51.100.10
+@ipB = 198.51.100.11
+
+### Health check
+GET {{baseUrl}}/
+
+### IP flow: request 1 (allowed)
+GET {{baseUrl}}/
+X-Forwarded-For: {{ipA}}
+
+### IP flow: request 2 (allowed until your IP_RATE_LIMIT)
+GET {{baseUrl}}/
+X-Forwarded-For: {{ipA}}
+
+### IP flow: overflow request (expect 429 once limit is exceeded)
+GET {{baseUrl}}/
+X-Forwarded-For: {{ipA}}
+
+### Token flow: request with high-limit token
+GET {{baseUrl}}/
+{{apiKeyHeader}}: {{tokenHigh}}
+X-Forwarded-For: {{ipB}}
+
+### Token flow: another request with same token
+GET {{baseUrl}}/
+{{apiKeyHeader}}: {{tokenHigh}}
+X-Forwarded-For: {{ipB}}
+
+### Token precedence over IP
+# Even if IP limit is low/exceeded, token rules should be applied when token is present.
+GET {{baseUrl}}/
+{{apiKeyHeader}}: {{tokenHigh}}
+X-Forwarded-For: {{ipA}}
+
+### Different token subject (isolated counter)
+GET {{baseUrl}}/
+{{apiKeyHeader}}: {{tokenLow}}
+X-Forwarded-For: {{ipA}}
+
+### No token and different IP (isolated counter)
+GET {{baseUrl}}/
+X-Forwarded-For: {{ipB}}
+
+### Block validation
+# Run this right after receiving a 429 for a subject and it should keep returning 429 until block expires.
+GET {{baseUrl}}/
+X-Forwarded-For: {{ipA}}
